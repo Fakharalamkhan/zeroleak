@@ -1,0 +1,39 @@
+# One-command full stack: FastAPI Privacy Firewall + PostgreSQL with pgvector
+services:
+  # 1. PostgreSQL 16 database pre-loaded with the pgvector extension
+  postgres:
+    image: pgvector/pgvector:pg16
+    container_name: zeroleak-postgres
+    environment:
+      POSTGRES_USER: zeroleak
+      POSTGRES_PASSWORD: zeroleak_dev_password
+      POSTGRES_DB: zeroleak
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U zeroleak -d zeroleak"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # 2. ZeroLeak FastAPI backend connected to PostgreSQL + local Ollama on host
+  api:
+    build: .
+    container_name: zeroleak-api
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      ZEROLEAK_DATABASE_URL: postgresql://zeroleak:zeroleak_dev_password@postgres:5432/zeroleak
+      # >>> CONNECT YOUR AI MODEL (OLLAMA / LLAMA) HERE <<<
+      # Points to Ollama running on your host machine (`ollama serve` + `ollama pull llama3.2`).
+      # Change ZEROLEAK_OLLAMA_MODEL to any local model (e.g. llama3.2, qwen2.5, mistral).
+      ZEROLEAK_OLLAMA_BASE_URL: http://host.docker.internal:11434
+      ZEROLEAK_OLLAMA_MODEL: llama3.2
+    ports:
+      - "8000:8000"
+
+volumes:
+  pgdata:
